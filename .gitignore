@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+.venv/
+
+# Logs and artifacts
+logs/
+
+# Editor
+.vscode/
+.idea/
+*.swp

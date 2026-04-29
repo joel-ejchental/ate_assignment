@@ -1,0 +1,18 @@
+services:
+  ate-camera:
+    build: .
+    volumes:
+      # Mount logs/ on the host so audit logs survive `docker compose down`
+      - ./logs:/app/logs
+    devices:
+      # Pass the host's video devices through to the container.
+      # Adjust this list if your camera's nodes are on different numbers.
+      - "/dev/video0:/dev/video0"
+      - "/dev/video1:/dev/video1"
+      - "/dev/video2:/dev/video2"
+      - "/dev/video3:/dev/video3"
+    environment:
+      # Default to non-interactive (operator-assisted tests skip).
+      # Override with `ATE_NON_INTERACTIVE=0 docker compose run ate-camera`
+      # if you want to actually be prompted.
+      - ATE_NON_INTERACTIVE=${ATE_NON_INTERACTIVE:-1}
