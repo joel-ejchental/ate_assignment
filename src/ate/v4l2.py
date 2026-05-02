@@ -59,7 +59,8 @@ class V4l2:
         return combos
 
     def list_controls(self):
-        """Return {name: {type, min, max, default, value, ...}}."""
+        """Return {name: {type, min, max, default, value, options?}}.
+        Menu controls get an "options" list of valid integer indices."""
         output = self._run(["--list-ctrls"])
         controls = {}
         for line in output.splitlines():
@@ -79,17 +80,73 @@ class V4l2:
                     continue
                 k, v = kv.split("=", 1)
                 try:
-                    v = int(v)
+                    v = int(v, 0)   # base=0: handles "128" and "0x80"
                 except ValueError:
                     pass
                 control_info[k] = v
             controls[tokens[0]] = control_info
+
+        menu_options = self._parse_menu_options()
+        for name, info in controls.items():
+            if info.get("type") == "menu" and name in menu_options:
+                info["options"] = menu_options[name]
         return controls
+
+    def _parse_menu_options(self):
+        """Run --list-ctrls-menus and return {control_name: [valid_indices]}."""
+        try:
+            output = self._run(["--list-ctrls-menus"])
+        except RuntimeError:
+            return {}
+        menus = {}
+        current_menu = None
+        for line in output.splitlines():
+            stripped = line.strip()
+            if not stripped:
+                continue
+            if ":" in stripped:
+                head = stripped.split(":", 1)[0].strip()
+                try:
+                    idx = int(head, 0)
+                    if current_menu:
+                        menus[current_menu].append(idx)
+                    continue
+                except ValueError:
+                    pass
+            if "(menu)" in stripped:
+                current_menu = stripped.split()[0]
+                menus[current_menu] = []
+            else:
+                current_menu = None
+        return menus
 
     def set_format(self, pixel_format, width, height, fps):
         """Set resolution + pixel format + fps in one v4l2-ctl call."""
         fmt_arg = f"width={width},height={height},pixelformat={pixel_format}"
         self._run([f"--set-fmt-video={fmt_arg}", f"--set-parm={int(fps)}"])
+
+    def get_format(self):
+        """Return (pixel_format, width, height, fps) currently active on the device."""
+        fmt_out = self._run(["--get-fmt-video"])
+        parm_out = self._run(["--get-parm"])
+
+        width = height = pixel_format = None
+        for line in fmt_out.splitlines():
+            s = line.strip()
+            if s.startswith("Width/Height"):
+                w_str, _, h_str = s.split(":", 1)[1].strip().partition("/")
+                width, height = int(w_str), int(h_str)
+            elif s.startswith("Pixel Format"):
+                pixel_format = s.split("'")[1]
+
+        fps = None
+        for line in parm_out.splitlines():
+            s = line.strip()
+            if s.startswith("Frames per second"):
+                fps = float(s.split(":", 1)[1].strip().split()[0])
+                break
+
+        return (pixel_format, width, height, fps)
 
     def set_control(self, name, value):
         self._run([f"--set-ctrl={name}={value}"])
@@ -124,8 +181,6 @@ def main():
     parser.add_argument("--get-ctrl", type=str, default=None)
     parser.add_argument("--set-ctrl", type=str, default=None,
                         help="format: name=value")
-    parser.add_argument("--debug", action="store_true",
-                        help="drop into an IPython shell after running (requires ipython)")
     args = parser.parse_args()
 
     v4l2 = V4l2(device=args.device)
@@ -141,10 +196,6 @@ def main():
         name, _, value = args.set_ctrl.partition("=")
         v4l2.set_control(name, int(value))
         print(f"set {name}={value}")
-
-    if args.debug:
-        from IPython import embed
-        embed()
 
 
 if __name__ == "__main__":

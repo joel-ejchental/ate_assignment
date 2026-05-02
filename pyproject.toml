@@ -21,7 +21,3 @@ where = ["src"]
 testpaths = ["tests"]
 python_files = "test_*.py"
 addopts = "-p no:randomly"
-log_cli = true
-log_cli_level = "INFO"
-log_cli_format = "%(asctime)s  %(message)s"
-log_cli_date_format = "%H:%M:%S"

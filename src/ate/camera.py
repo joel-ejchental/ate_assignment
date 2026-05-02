@@ -19,31 +19,35 @@ class Camera:
         self.v4l2 = V4l2(device)
         self._fswebcam = Fswebcam(device)
         self._gstreamer = Gstreamer(device)
-        self._capabilities = None
-        self._format = None     # tuple (pixel_format, width, height, fps), or None
+        self._formats = None
+        self._controls = None
 
-    def capabilities(self):
-        if self._capabilities is None:
-            self._capabilities = {
-                "formats": self.v4l2.list_formats(),
-                "controls": self.v4l2.list_controls(),
-            }
-        return self._capabilities
+    def formats(self):
+        if self._formats is None:
+            self._formats = self.v4l2.list_formats()
+        return self._formats
+
+    def controls(self):
+        if self._controls is None:
+            self._controls = self.v4l2.list_controls()
+        return self._controls
 
     def set_format(self, pixel_format, width, height, fps):
         target = (pixel_format, width, height, float(fps))
-        if target not in self.capabilities()["formats"]:
+        if target not in self.formats():
             raise RuntimeError(
                 f"Unsupported format on {self.device}: "
                 f"{pixel_format} {width}x{height} @ {fps}fps. "
-                f"Supported: {self.capabilities()['formats']}"
+                f"Supported: {self.formats()}"
             )
         self.v4l2.set_format(pixel_format, width, height, fps)
-        self._format = (pixel_format, width, height, fps)
+
+    def get_format(self):
+        return self.v4l2.get_format()
 
     def set_control(self, name, value):
         """Set a control. value may be int, or 'min'/'max'/'mid' resolved at runtime."""
-        controls = self.capabilities()["controls"]
+        controls = self.controls()
         if name not in controls:
             raise RuntimeError(
                 f"Control {name!r} not supported on {self.device}. "
@@ -76,18 +80,24 @@ class Camera:
     def get_control(self, name):
         return self.v4l2.get_control(name)
 
-    def _require_format(self):
-        """Return the format tuple, or raise if set_format() wasn't called yet."""
-        if self._format is None:
-            raise RuntimeError("set_format() must be called first")
-        return self._format
+    def reset_controls(self):
+        """Restore every writable control to its default value."""
+        for name, info in self.controls().items():
+            if info.get("type") not in {"int", "bool", "menu", "bitmask"}:
+                continue
+            if "default" not in info:
+                continue
+            try:
+                self.set_control(name, info["default"])
+            except RuntimeError:
+                pass
 
     def capture_still(self, output_path, skip_frames=5):
-        _fmt, width, height, _fps = self._require_format()
+        _fmt, width, height, _fps = self.get_format()
         self._fswebcam.capture(width, height, output_path, skip_frames)
 
     def capture_video(self, duration_seconds, output_path):
-        _fmt, width, height, fps = self._require_format()
+        _fmt, width, height, fps = self.get_format()
         self._gstreamer.record(width, height, fps, duration_seconds, output_path)
 
 
@@ -100,8 +110,6 @@ def main():
     parser.add_argument("-r", "--resolution", default="1280x720")
     parser.add_argument("--fps", type=int, default=30)
     parser.add_argument("--format", default="MJPG")
-    parser.add_argument("--debug", action="store_true",
-                        help="drop into an IPython shell after running (requires ipython)")
     args = parser.parse_args()
 
     w, h = map(int, args.resolution.split("x"))
@@ -113,10 +121,6 @@ def main():
     if args.video:
         camera.capture_video(args.duration, args.video)
         print(args.video)
-
-    if args.debug:
-        from IPython import embed
-        embed()
 
 
 if __name__ == "__main__":

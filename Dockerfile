@@ -29,8 +29,5 @@ COPY tests /app/tests
 # Install our project + Python deps
 RUN pip3 install --no-cache-dir .
 
-# Default to non-interactive mode in containers (no operator at the keyboard)
-ENV ATE_NON_INTERACTIVE=1
-
-# Default command: run the test suite
-CMD ["pytest", "-v"]
+# Default command: run the test suite (containers have no operator, so skip those tests)
+CMD ["pytest", "-v", "--no-interactive"]

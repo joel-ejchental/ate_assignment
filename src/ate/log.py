@@ -18,6 +18,7 @@ class Log:
         self.device_id = device_id
         self.jsonl_path = self.log_dir / "audit.jsonl"
         self.human_path = self.log_dir / "audit.log"
+        self._header_written = False
 
     def event(self, event_type, result=None, **metadata):
         now = datetime.now(timezone.utc)
@@ -36,11 +37,15 @@ class Log:
         parts = [now.strftime("%H:%M:%S.%f")[:-3], event_type]
         if self.device_id:
             parts.append(self.device_id)
-        if self.test_id:
-            parts.append(self.test_id)
         if result:
             parts.append(f"[{result}]")
         if metadata:
-            parts.append(str(metadata))
+            parts.append("  ".join(f"{k}={v}" for k, v in metadata.items()))
+        line = "  ".join(parts)
+
         with self.human_path.open("a") as f:
-            f.write("  ".join(parts) + "\n")
+            if not self._header_written:
+                test_name = self.test_id.split("::")[-1] if self.test_id else "unknown"
+                f.write(f"\n=== {test_name} ===\n")
+                self._header_written = True
+            f.write(line + "\n")

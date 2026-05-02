@@ -66,8 +66,6 @@ def main():
     parser = argparse.ArgumentParser(description="Thermal sampler")
     parser.add_argument("--watch", type=int, default=None,
                         help="sample for N seconds, then print peak")
-    parser.add_argument("--debug", action="store_true",
-                        help="drop into an IPython shell after running (requires ipython)")
     args = parser.parse_args()
 
     if args.watch:
@@ -80,10 +78,6 @@ def main():
         temp = read_max_temp()
         print(f"current max: {temp:.1f}°C" if temp is not None
               else "no thermal zones readable")
-
-    if args.debug:
-        from IPython import embed
-        embed()
 
 
 if __name__ == "__main__":

@@ -11,8 +11,3 @@ services:
       - "/dev/video1:/dev/video1"
       - "/dev/video2:/dev/video2"
       - "/dev/video3:/dev/video3"
-    environment:
-      # Default to non-interactive (operator-assisted tests skip).
-      # Override with `ATE_NON_INTERACTIVE=0 docker compose run ate-camera`
-      # if you want to actually be prompted.
-      - ATE_NON_INTERACTIVE=${ATE_NON_INTERACTIVE:-1}

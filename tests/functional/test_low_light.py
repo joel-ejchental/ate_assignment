@@ -12,7 +12,7 @@ from ate import operator
 from ate import validate
 
 
-def test_low_light_capture(camera, logger, log_dir, test_profiles):
+def test_low_light_capture(camera, logger, log_dir, test_profiles, smoke_capture_works):
     """Set brightness=min, gain=max, capture, verify frame is not all-black."""
     with operator.physical_setup(
         "Dim the room lighting OR partially cover the lens with a thin cloth. "
@@ -20,30 +20,21 @@ def test_low_light_capture(camera, logger, log_dir, test_profiles):
         "Restore normal lighting and uncover the lens.",
     ):
         config = test_profiles["low_light"]
-        capabilities = camera.capabilities()
+        formats = camera.formats()
+        controls = camera.controls()
+        if not formats:
+            pytest.skip("no supported formats")
 
-        # Pick a small still profile (lower res = faster on extreme settings)
-        still_profiles = test_profiles["still_image"]["profiles"]
-        chosen = None
-        for profile in still_profiles:
-            for f, w, h, fps in capabilities["formats"]:
-                if (f, w, h) == (profile["format"], profile["width"], profile["height"]):
-                    chosen = (f, w, h, fps)
-                    break
-            if chosen:
-                break
-        if chosen is None:
-            pytest.skip("no supported still profile for low-light capture")
-
-        fmt, w, h, fps = chosen
+        # Pick the smallest profile (faster captures, less noise sensitivity)
+        fmt, w, h, fps = min(formats, key=lambda c: c[1] * c[2])
         camera.set_format(fmt, w, h, fps)
 
         # Set brightness and gain to extremes
-        if "brightness" in capabilities["controls"]:
+        if "brightness" in controls:
             camera.set_control("brightness", config["brightness"])
             logger.event("control_set", control="brightness",
                          value=camera.get_control("brightness"))
-        if "gain" in capabilities["controls"]:
+        if "gain" in controls:
             camera.set_control("gain", config["gain"])
             logger.event("control_set", control="gain",
                          value=camera.get_control("gain"))
@@ -61,7 +52,7 @@ def test_low_light_capture(camera, logger, log_dir, test_profiles):
 
         mean = validate.get_mean_pixel(str(out_path))
         logger.event("validation_run", mean_pixel=mean)
-        assert mean is not None and mean > 5, (
+        assert mean is not None and mean > 10, (
             f"low-light capture is fully blank (mean pixel {mean}) — camera failed "
             f"to produce any signal at extreme brightness/gain"
         )

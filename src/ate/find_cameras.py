@@ -45,7 +45,7 @@ class CameraFinder:
     @staticmethod
     def _classify(formats):
         names = {fmt for fmt, _, _, _ in formats}
-        if names & RGB_FORMATS:
+        if names & RGB_FORMATS: #looks for overlap between names and RGB_FORMATS
             return "rgb"
         if names & IR_FORMATS:
             return "ir"
@@ -55,8 +55,6 @@ class CameraFinder:
 def main():
     parser = argparse.ArgumentParser(description="List /dev/video* nodes with classification")
     parser.add_argument("--type", default=None, choices=["rgb", "ir", "unknown"])
-    parser.add_argument("--debug", action="store_true",
-                        help="drop into an IPython shell after running (requires ipython)")
     args = parser.parse_args()
 
     cameras = CameraFinder().list_all()
@@ -64,10 +62,6 @@ def main():
         if args.type and cam["type"] != args.type:
             continue
         print(f"{cam['device']:18s} {cam['type']:8s} ({len(cam['formats'])} formats)")
-
-    if args.debug:
-        from IPython import embed
-        embed()
 
 
 if __name__ == "__main__":

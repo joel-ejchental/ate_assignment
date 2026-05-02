@@ -17,7 +17,7 @@ from ate import validate
 BLACK_FRAME_MEAN_PIXEL = 5
 
 
-def test_lens_covered_anomaly(camera, logger, log_dir):
+def test_lens_covered_anomaly(camera, logger, log_dir, smoke_capture_works):
     """Cover the lens, capture, verify the validator flags it as all-black."""
     with operator.physical_setup(
         "Fully cover the camera lens with your hand or a piece of tape. "
@@ -25,7 +25,7 @@ def test_lens_covered_anomaly(camera, logger, log_dir):
         "Uncover the lens — return the camera to normal.",
     ):
         # Use a small profile (fast capture)
-        formats = camera.capabilities()["formats"]
+        formats = camera.formats()
         if not formats:
             pytest.skip("no supported formats")
         fmt, w, h, fps = formats[0]   # any supported profile

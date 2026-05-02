@@ -56,18 +56,12 @@ def main():
     parser.add_argument("--fps", type=int, default=30)
     parser.add_argument("--duration", type=int, default=5)
     parser.add_argument("-o", "--output", default="/tmp/gstreamer_out.avi")
-    parser.add_argument("--debug", action="store_true",
-                        help="drop into an IPython shell after running (requires ipython)")
     args = parser.parse_args()
 
     w, h = map(int, args.resolution.split("x"))
     gstreamer = Gstreamer(device=args.device)
     gstreamer.record(w, h, args.fps, args.duration, args.output)
     print(args.output)
-
-    if args.debug:
-        from IPython import embed
-        embed()
 
 
 if __name__ == "__main__":

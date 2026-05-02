@@ -45,18 +45,12 @@ def main():
     parser.add_argument("-r", "--resolution", default="1280x720")
     parser.add_argument("-o", "--output", default="/tmp/fswebcam_out.jpg")
     parser.add_argument("--skip", type=int, default=5)
-    parser.add_argument("--debug", action="store_true",
-                        help="drop into an IPython shell after running (requires ipython)")
     args = parser.parse_args()
 
     w, h = map(int, args.resolution.split("x"))
     fswebcam = Fswebcam(device=args.device)
     fswebcam.capture(w, h, args.output, skip_frames=args.skip)
     print(args.output)
-
-    if args.debug:
-        from IPython import embed
-        embed()
 
 
 if __name__ == "__main__":

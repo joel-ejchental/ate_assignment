@@ -30,36 +30,61 @@ python3 -m venv .venv
 .venv/bin/pip install -e .
 ```
 
-`pip install -e .` installs the project in editable mode along with all Python deps (pytest, PyYAML, numpy, Pillow).
+`pip install -e .` installs the project along with all Python deps (pytest, PyYAML, numpy, Pillow).
 
-## Running the suite
+## Three ways to run
 
-`ATE_RUN_LABEL` is required — it becomes part of the log directory name so two runs are easy to tell apart.
-
-### Bare metal
+### 1. Bare metal — pytest in your venv
 
 ```bash
-ATE_RUN_LABEL=baseline .venv/bin/pytest -v                    # full suite, with operator prompts
-ATE_NON_INTERACTIVE=1 ATE_RUN_LABEL=ci .venv/bin/pytest -v    # skip operator-assisted tests
+.venv/bin/pytest --label=test -vs
 ```
 
-### Docker
+`--label` is required and becomes part of the log directory name so two runs are easy to tell apart. `-v` shows each test name; `-s` shows captured output (operator prompts, log lines) live.
+
+Useful flags:
 
 ```bash
-docker compose run --build --rm -e ATE_RUN_LABEL=docker_run ate-camera
+.venv/bin/pytest --label=ci --no-interactive       # skip operator-assisted tests
+.venv/bin/pytest --label=quick -k "not thermal"    # skip the long thermal tests
+.venv/bin/pytest --label=focus tests/functional/   # only one folder
+.venv/bin/pytest --label=focus -k discovery        # only matching test names
+.venv/bin/pytest --label=debug -x                  # stop at first failure
 ```
 
-`--build` rebuilds the image if anything copied into it (Dockerfile, `src/`, `config/`, `tests/`) has changed since the last build — without it you risk running stale code or stale config. It's a no-op when nothing has changed.
+### 2. Docker — full Ubuntu 20.04 container
 
-`docker-compose.yml` already passes `/dev/video*` nodes through and mounts `logs/` so audit logs survive container removal. `ATE_NON_INTERACTIVE=1` is set inside the container by default — override with `-e ATE_NON_INTERACTIVE=0` if you want operator prompts (rarely useful in containers since there's no keyboard inside).
-
-### Useful pytest flags
+**One-shot run** (build the image if needed, run the suite, exit):
 
 ```bash
-.venv/bin/pytest -k discovery                  # only tests with "discovery" in the name
-.venv/bin/pytest tests/functional/             # only the functional suite
-.venv/bin/pytest -k "not thermal"              # skip the long thermal test
-.venv/bin/pytest -x                            # stop at first failure (debugging only)
+docker compose run --build --rm ate-camera pytest -v --label=docker_run --no-interactive
+```
+
+**Interactive shell** (drop into the container, poke around, run pytest manually):
+
+```bash
+docker compose run --build --rm ate-camera bash
+# now inside the container:
+pytest --label=docker_run -v
+```
+
+`--build` rebuilds the image if anything copied into it has changed — no-op when nothing has. The compose file already passes `/dev/video*` nodes through and mounts `logs/` so artifacts survive container exit. Operator-assisted tests skip automatically inside Docker (no keyboard).
+
+### 3. Interactive debug shell — explore the hardware live
+
+```bash
+.venv/bin/python -m ate.debug
+```
+
+Drops you into IPython with `camera_rgb`, `camera_ir`, `validate`, `Thermal`, `read_max_temp`, plus the helpers `inspect()` and `capture_with_thermal()` already in scope. Use it to:
+
+```python
+camera_rgb.formats()                        # list every supported profile
+camera_rgb.set_format("MJPG", 1280, 720, 30)
+camera_rgb.capture_still("/tmp/x.jpg")
+inspect("/tmp/x.jpg")                       # quick validation summary
+capture_with_thermal(camera_rgb, 30, "/tmp/v.avi")        # video + thermal
+capture_with_thermal(camera_rgb, 30, "/tmp/burst", "burst")  # burst stills + thermal
 ```
 
 ## Reading the results
@@ -67,9 +92,9 @@ docker compose run --build --rm -e ATE_RUN_LABEL=docker_run ate-camera
 Each run writes to `logs/run_<timestamp>_<label>/`:
 
 ```
-logs/run_2026-04-29_14-30-00_baseline/
+logs/run_2026-05-02_14-30-00_test/
 ├── audit.jsonl       # machine-readable: one JSON event per line
-├── audit.log         # human-readable: same events, formatted for reading
+├── audit.log         # human-readable: same events, grouped by test
 ├── artifacts/        # captured stills and videos
 └── reports/
     └── summary.md    # one-page pass/fail summary
@@ -79,17 +104,14 @@ Start with `summary.md` for the verdict. If anything failed, drop into `audit.lo
 
 ```bash
 less logs/run_<dir>/audit.log
-grep -i "fail\|anomaly" logs/run_<dir>/audit.log
+grep -i "fail\|anomaly\|rejected" logs/run_<dir>/audit.log
 ```
 
 For machine querying:
 
 ```bash
-# All capture events
 jq 'select(.event_type == "capture_end")' logs/run_<dir>/audit.jsonl
-
-# All anomalies
-jq 'select(.event_type == "anomaly_detected")' logs/run_<dir>/audit.jsonl
+jq 'select(.event_type == "control_rejected")' logs/run_<dir>/audit.jsonl
 ```
 
 ## Operator-assisted tests
@@ -101,6 +123,6 @@ Two tests need physical setup. When run interactively, they pause with `[OPERATO
 | `test_low_light_capture` | Dim the room or partially cover the lens |
 | `test_lens_covered_anomaly` | Fully cover the lens |
 
-After each test, you'll get a second prompt to undo the setup (uncover, restore lighting). This runs even if the test fails.
+After each test, a second prompt asks you to undo the setup (uncover, restore lighting). This runs even if the test fails.
 
-Set `ATE_NON_INTERACTIVE=1` to skip both — useful for CI or unattended runs.
+Pass `--no-interactive` to skip both — useful for CI or unattended runs.

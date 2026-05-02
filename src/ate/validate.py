@@ -91,8 +91,6 @@ def extract_video_metadata(path):
 def main():
     parser = argparse.ArgumentParser(description="Image / video validators")
     parser.add_argument("path")
-    parser.add_argument("--debug", action="store_true",
-                        help="drop into an IPython shell after running (requires ipython)")
     args = parser.parse_args()
 
     path = args.path
@@ -103,10 +101,6 @@ def main():
     print(f"grayscale:   {is_grayscale(path)}")
     if path.endswith((".mp4", ".avi", ".mkv")):
         print(f"video:       {extract_video_metadata(path)}")
-
-    if args.debug:
-        from IPython import embed
-        embed()
 
 
 if __name__ == "__main__":

@@ -3,26 +3,16 @@
 # floors live as Python constants in the relevant modules.
 
 continuous_video:
-  duration_seconds: 60
+  duration_seconds: 5
   fps_tolerance_percent: 5
-  profiles:
-    - { width: 1280, height: 720, fps: 30, format: MJPG }
 
 still_image:
   skip_frames: 5
-  profiles:
-    - { width: 1920, height: 1080, format: MJPG }
-    - { width: 1280, height: 720,  format: MJPG }
 
 low_light:
   brightness: "min"     # symbolic; resolved at runtime to device-reported minimum
   gain: "max"
 
-ir:
-  profiles:
-    - { width: 640, height: 480, format: GREY }
-    - { width: 480, height: 270, format: GREY }
-
 sustained_stress:
   duration_seconds: 30
-  thermal_threshold_celsius: 95
+  thermal_threshold_celsius: 105

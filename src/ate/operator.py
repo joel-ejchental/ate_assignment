@@ -2,17 +2,20 @@
 Operator service for tests that need physical setup.
 
 In interactive mode `prompt(...)` blocks until the operator presses ENTER.
-In non-interactive mode (env var ATE_NON_INTERACTIVE=1) it skips the test.
+In non-interactive mode (set via --no-interactive pytest flag) it skips the test.
 """
 
-import os
 from contextlib import contextmanager
 
 import pytest
 
 
+# Set to True by conftest.py when --no-interactive is passed.
+NON_INTERACTIVE = False
+
+
 def is_interactive():
-    return os.environ.get("ATE_NON_INTERACTIVE", "0") != "1"
+    return not NON_INTERACTIVE
 
 
 def prompt(message):
